@@ -6,6 +6,7 @@ export interface AppState {
   players: string[];
   rolls: number[]; // 11 elements — index 0 = roll of 2
   log: string[];
+  rollPlayers: (number | null)[]; // Matches log order, null for rolls without a player
   resources: Resources;
   activePlayer: number;
   fullScreen: boolean;

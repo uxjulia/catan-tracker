@@ -18,6 +18,7 @@ export const initialState: AppState = {
   players: [],
   rolls: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
   log: [],
+  rollPlayers: [],
   resources: blankResources,
   activePlayer: 0,
   fullScreen: false,
@@ -38,22 +39,8 @@ export const initialState: AppState = {
   resourceLog: [],
 };
 
-function advancePlayer(
-  state: AppState,
-  option: "next" | "back",
-): Partial<AppState> {
-  const total = state.players.length;
-  if (total === 0) return {};
-  const next = nextPlayer(state.activePlayer, option);
-  let activePlayer: number;
-  if (next >= total) activePlayer = 0;
-  else if (next < 0) activePlayer = total - 1;
-  else activePlayer = next;
-  const lastPlayer =
-    state.log.length === 0
-      ? state.players[0]
-      : state.players[state.activePlayer];
-  return { activePlayer, lastPlayer };
+function playerName(players: string[], index: number | null | undefined) {
+  return index == null ? "" : players[index] ?? "";
 }
 
 export function reducer(state: AppState, action: AppAction): AppState {
@@ -63,14 +50,17 @@ export function reducer(state: AppState, action: AppAction): AppState {
       const index = roll - 2;
       const newRolls = [...state.rolls];
       newRolls[index]++;
-      const playerUpdate = advancePlayer(state, "next");
+      const player = state.players.length ? state.activePlayer : null;
       return {
         ...state,
         rolls: newRolls,
         log: [String(roll), ...state.log],
         resourceDescription: resources,
         resourceLog: [...resources, ...state.resourceLog],
-        ...playerUpdate,
+        rollPlayers: [player, ...state.rollPlayers],
+        lastPlayer: playerName(state.players, player),
+        activePlayer:
+          player === null ? 0 : nextPlayer(player, "next") % state.players.length,
       };
     }
 
@@ -82,13 +72,15 @@ export function reducer(state: AppState, action: AppAction): AppState {
       const newLog = state.log.slice(1);
       const rl = state.resourceDescription.length;
       const newResourceLog = state.resourceLog.slice(rl);
-      const playerUpdate = advancePlayer(state, "back");
+      const [undonePlayer, ...rollPlayers] = state.rollPlayers;
       return {
         ...state,
         rolls: newRolls,
         log: newLog,
         resourceLog: newResourceLog,
-        ...playerUpdate,
+        rollPlayers,
+        activePlayer: undonePlayer ?? 0,
+        lastPlayer: playerName(state.players, rollPlayers[0]),
       };
     }
 
@@ -110,14 +102,30 @@ export function reducer(state: AppState, action: AppAction): AppState {
       const newTotal =
         action.payload === "Clear" ? oldTotal : Number(action.payload);
       const players = resetPlayers(oldTotal, newTotal, state.players);
-      return { ...state, players, activePlayer: 0 };
+      const rollPlayers =
+        newTotal < oldTotal
+          ? state.rollPlayers.map((index) =>
+              index !== null && index >= newTotal ? null : index,
+            )
+          : state.rollPlayers;
+      return {
+        ...state,
+        players,
+        activePlayer: 0,
+        rollPlayers,
+        lastPlayer: playerName(players, rollPlayers[0]),
+      };
     }
 
     case "SET_PLAYER_NAME": {
       const { index, name } = action.payload;
       const players = [...state.players];
       players[index] = name;
-      return { ...state, players };
+      return {
+        ...state,
+        players,
+        lastPlayer: playerName(players, state.rollPlayers[0]),
+      };
     }
 
     case "SET_ACTIVE_PLAYER":
